@@ -73,7 +73,7 @@ defect 'dokis/idle-gap-inverted' "$GENERATE" \
   'an idle timer that fires later than its own maximum never fires'
 
 defect 'dokis/hop-longer-than-round' "$GENERATE" \
-  'profile_hop_fall=360' \
+  'profile_hop_fall=440' \
   'profile_hop_fall=60000' \
   'a hop longer than the round it repeats in never finishes before the next one starts'
 
