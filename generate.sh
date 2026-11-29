@@ -716,21 +716,6 @@ css_known() { # <name without --ddlc->
   [[ $n == font-* && -n ${font[${n#font-}]:-} ]] && return
   return 1
 }
-for source in "$src"/*.css; do
-  defined=$(sed -n 's/^ *--ddlc-\([a-z0-9-]*\):.*/\1/p' "$source")
-  while read -r name; do
-    [[ -n $name && -n ${pal_kebab[$name]:-} ]] || continue
-    echo "generate.sh: $source defines --ddlc-$name, the name of a palette colour" >&2
-    exit 1
-  done <<<"$defined"
-  while read -r name; do
-    css_known "$name" || grep -qx "$name" <<<"$defined" || {
-      echo "generate.sh: $source reads --ddlc-$name, which nothing defines" >&2
-      exit 1
-    }
-  done < <(grep -o 'var(--ddlc-[a-z0-9-]*' "$source" | sed 's/^var(--ddlc-//' | sort -u)
-done
-
 # The roles alone, for a theme that brings its own palette and selectors — Obsidian's
 {
   echo "/* $named_banner"
@@ -758,7 +743,11 @@ if [ -n "$mya_nunito" ]; then
     exit 1
   }
   for file in "${mya_files[@]}"; do
-    cat "$file" >"$out/$(basename "$file")"
+    # The merge source may be dist/ itself, and a redirect onto a file the loop is reading
+    # empties it before anything reads it. Each copy lands under a temporary name and moves
+    # into place whole, so the source and the destination may be the same file
+    cp "$file" "$out/.$(basename "$file").copy"
+    mv "$out/.$(basename "$file").copy" "$out/$(basename "$file")"
   done
 else
   python3 -c 'import fontTools.varLib, brotli' 2>/dev/null || {
@@ -789,11 +778,349 @@ done
 
 # The scripts are not generated from anything, only copied, so a consumer vendors the whole
 # kit out of one directory
-for script in theme cloud; do
+for script in theme cloud dokis; do
   {
     echo "// Copied by generate.sh from src/$script.js — do not edit"
     cat "$src/$script.js"
   } >"$out/ddlc-$script.js"
+done
+
+# --- the club ----------------------------------------------------------------------------------
+# One profile draws the club on every surface that shows it: the login screen's Qt Quick, the
+# Obsidian snippet and a page. A frame is a canvas with the girl at its bottom, so that a change of
+# pose keeps her height and her feet. A hop rises for hop_up, drops to the ground, and comes back
+# off it twice: a bounce reaches hop_bounce per cent of the rise squared, and is off the ground for
+# hop_bounce per cent of the drop before it, which is how a ball bounces. The login screen hops a
+# random girl every idle_min to idle_max, so a round of four hops lasts as long as four mean gaps
+# do. A girl walks one leg of her band in leg, plus leg_step per place in the row, and stops inset
+# from the band's edge
+profile_canvas_w=141
+profile_canvas_h=173
+profile_hop_rise=42
+profile_hop_up=190
+profile_hop_fall=440
+profile_hop_bounce=60
+profile_idle_min=6000
+profile_idle_max=15000
+profile_leg=4800
+profile_leg_step=1100
+profile_inset=10
+
+((profile_canvas_w > 0 && profile_canvas_h > 0 && profile_hop_rise > 0 && profile_hop_up > 0 && profile_hop_fall > 0)) || {
+  echo "generate.sh: the club's profile has a canvas or a side of a hop that is zero or less" >&2
+  exit 1
+}
+((profile_hop_bounce > 0 && profile_hop_bounce < 100)) || {
+  echo "generate.sh: the club's bounce is $profile_hop_bounce per cent of the rise, not 1 to 99" >&2
+  exit 1
+}
+((profile_idle_min > 0 && profile_idle_min <= profile_idle_max)) || {
+  echo "generate.sh: the club's idle gap runs from $profile_idle_min to $profile_idle_max" >&2
+  exit 1
+}
+profile_round=$((2 * (profile_idle_min + profile_idle_max)))
+
+# The moments of a hop, one line each: its length first, then the two bounces in pixels and in
+# milliseconds, then one line per keyframe moment with the time, its share of the hop and of the
+# round, and the height as a share of the canvas. The drop is split the way a ball's bounces split
+# it: the first fall lasts as long as the rest of a geometric series with the bounce for a ratio,
+# so that the whole drop lasts hop_fall. Nothing here divides a length, so a browser gets shares
+# as plain numbers and Qt Quick gets milliseconds and pixels
+dokis_arcs() {
+  awk -v up="$profile_hop_up" -v fall="$profile_hop_fall" -v rise="$profile_hop_rise" \
+    -v canvas="$profile_canvas_h" -v e="$profile_hop_bounce" -v round="$profile_round" '
+    function cut(value, places) {
+      text = sprintf("%.*f", places, value)
+      if (index(text, ".")) {
+        sub(/0+$/, "", text)
+        sub(/\.$/, "", text)
+      }
+      return text
+    }
+    BEGIN {
+      r = e / 100
+      drop = fall / (1 + 2 * r + 2 * r * r)
+      at[0] = 0
+      to[0] = 0
+      at[1] = up
+      to[1] = rise
+      at[2] = at[1] + drop
+      to[2] = 0
+      at[3] = at[2] + r * drop
+      to[3] = rise * r * r
+      at[4] = at[3] + r * drop
+      to[4] = 0
+      at[5] = at[4] + r * r * drop
+      to[5] = rise * r ^ 4
+      at[6] = at[5] + r * r * drop
+      to[6] = 0
+      hop = at[6]
+      printf "hop\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", \
+        cut(hop, 4), cut(hop, 0), cut(drop, 0), cut(up * 100 / hop, 4), cut(hop * 100 / round, 4), \
+        cut(rise * r * r, 2), cut(r * drop, 0), cut(rise * r ^ 4, 2), cut(r * r * drop, 0), cut(r, 2)
+      for (i = 0; i <= 6; i++)
+        printf "stop\t%s\t%s\t%s\t%s\n", cut(at[i], 4), cut(at[i] * 100 / hop, 4), cut(at[i] * 100 / round, 4), cut(to[i] / canvas, 6)
+    }'
+}
+
+# hop: its length, that rounded for Qt Quick, the time from the top of the hop to the ground, its
+# share of the round and the rise's share of it, the bounces in pixels and in the time one is off
+# the ground, and the bounce itself
+dokis_hop=0
+dokis_stops=''
+while IFS=$'\t' read -r kind one two three four five six seven eight nine ten; do
+  case $kind in
+    hop)
+      dokis_hop=$one
+      dokis_hop_int=$two
+      dokis_first_fall=$three
+      dokis_rise_share=$four
+      dokis_hop_share=$five
+      dokis_bounce1_rise=$six
+      dokis_bounce1_up=$seven
+      dokis_bounce2_rise=$eight
+      dokis_bounce2_up=$nine
+      dokis_bounce_ratio=$ten
+      ;;
+    stop) dokis_stops+="$one $two $three $four"$'\n' ;;
+  esac
+done < <(dokis_arcs)
+
+awk -v hop="$dokis_hop" -v round="$profile_round" 'BEGIN { exit !(hop <= round) }' || {
+  echo "generate.sh: a hop of $dokis_hop ms does not fit the round of $profile_round ms" >&2
+  exit 1
+}
+
+# The profile's sizes over the canvas's height, as plain numbers. A browser that divides one
+# length by another can scale the canvas itself; the rest take these, so that a band narrower
+# than the canvas is tall still fits it
+IFS=' ' read -r dokis_width_ratio dokis_box_ratio dokis_rise_ratio dokis_inset_ratio dokis_span_ratio < <(
+  awk -v w="$profile_canvas_w" -v h="$profile_canvas_h" -v rise="$profile_hop_rise" \
+    -v inset="$profile_inset" 'BEGIN {
+      printf "%.6f %.6f %.6f %.6f %.6f\n", w / h, (h + rise) / h, rise / h, inset / h, (w + 2 * inset) / h
+    }'
+)
+
+# Every girl needs both frames: a missing one leaves a pose with no picture, and the sheet would
+# carry a variable nothing defines
+for girl in sayori monika natsuki yuri; do
+  for pose in calm excited; do
+    [[ -f "$here/assets/stickers/$girl-sticker-$pose.png" ]] || {
+      echo "generate.sh: no $girl-sticker-$pose.png in assets/stickers" >&2
+      exit 1
+    }
+  done
+done
+
+# The frames are embedded, not named by a path: the Obsidian snippet is one file a user drops in a
+# folder of snippets, and a page should not have to keep a directory beside a stylesheet
+dokis_frames() {
+  local png name
+  for png in "$here/assets/stickers"/*-sticker-calm.png "$here/assets/stickers"/*-sticker-excited.png; do
+    name=$(basename -- "$png" .png)
+    printf '  --ddlc-%s: url("data:image/png;base64,%s");\n' "$name" "$(base64 <"$png" | tr -d '\n')"
+  done
+}
+
+# The two hop keyframes out of the same moments: a hop by herself is a share of the round, and one
+# the pointer asks for is the whole hop. Each arc carries the curve of its own motion — out of a
+# rise, into the ground, off it again — as the quadratic beziers that draw those curves exactly
+dokis_bezier_out='cubic-bezier(0.3333, 0.6667, 0.6667, 1)'
+dokis_bezier_in='cubic-bezier(0.3333, 0, 0.6667, 0.3333)'
+
+dokis_height() { # <height as a share of the canvas>
+  if [[ $1 == 0 ]]; then
+    printf 'bottom 0'
+  else
+    printf 'bottom calc(%s * var(--ddlc-sticker-fit))' "$1"
+  fi
+}
+
+dokis_hop_keyframes() { # <jump|hop>
+  local index=0 share height line easing
+  while read -r _ hop_share round_share height; do
+    # a herestring ends in a newline, which reads as one more empty line
+    [[ -n $hop_share ]] || continue
+    if [[ $1 == jump ]]; then share=$hop_share; else share=$round_share; fi
+    case $index in
+      0 | 2 | 4) easing=$dokis_bezier_out ;;
+      1 | 3 | 5) easing=$dokis_bezier_in ;;
+      *) easing='' ;;
+    esac
+    line="  $share% {"
+    if [[ $1 == jump && ($index == 0 || $index == 6) ]]; then
+      line+=' --ddlc-frame: var(--ddlc-excited);'
+    fi
+    line+=" background-position-y: $(dokis_height "$height");"
+    if [[ -n $easing ]]; then line+=" animation-timing-function: $easing;"; fi
+    line+=' }'
+    if [[ $index == 6 && $1 == hop ]]; then
+      # no 100% stop: the keyframe keeps the last value to the end of the round
+      printf '  %s%% { background-position-y: bottom 0; }\n' "$share"
+    else
+      printf '%s\n' "$line"
+    fi
+    index=$((index + 1))
+  done <<<"$dokis_stops"
+}
+
+# The profile as custom properties, the frames, and the keyframes the profile's numbers reach.
+# src/dokis.css adds the box a page puts the girls in
+dokis_css() {
+  cat <<EOF
+/* $named_banner */
+
+/* The club: Sayori, Monika, Natsuki and Yuri on one canvas, in a calm and an excited frame, and
+   the motion the login screen shows them with. Every number below comes from the profile at the
+   top of the club section of generate.sh, and the Qt Quick file comes from the same profile, so
+   that the two cannot drift apart. The artwork is Team Salvato's, used as non-commercial fan
+   content; see ASSETS.md
+
+   A frame is ${profile_canvas_w}x${profile_canvas_h} with the girl at its bottom, so that a change
+   of pose keeps her height and her feet. A hop rises ${profile_hop_rise}px in ${profile_hop_up}ms, drops in
+   ${profile_hop_fall}ms to the ground and comes off it twice. A round of ${profile_round}ms holds one
+   hop of a girl by herself: it is four mean gaps of the login screen's idle timer */
+
+:root {
+  --ddlc-sticker-canvas-w: ${profile_canvas_w}px;
+  --ddlc-sticker-canvas-h: ${profile_canvas_h}px;
+  --ddlc-sticker-hop-rise: ${profile_hop_rise}px;
+  --ddlc-sticker-hop-up: ${profile_hop_up}ms;
+  --ddlc-sticker-hop-fall: ${profile_hop_fall}ms;
+  --ddlc-sticker-hop: ${dokis_hop}ms;
+  --ddlc-sticker-bounce-ratio: ${dokis_bounce_ratio};
+  --ddlc-sticker-round: ${profile_round}ms;
+  --ddlc-sticker-leg: ${profile_leg}ms;
+  --ddlc-sticker-leg-step: ${profile_leg_step}ms;
+  --ddlc-sticker-inset: ${profile_inset}px;
+  --ddlc-sticker-width-ratio: ${dokis_width_ratio};
+  --ddlc-sticker-box-ratio: ${dokis_box_ratio};
+  --ddlc-sticker-rise-ratio: ${dokis_rise_ratio};
+  --ddlc-sticker-inset-ratio: ${dokis_inset_ratio};
+  --ddlc-sticker-span-ratio: ${dokis_span_ratio};
+EOF
+  dokis_frames
+  cat <<EOF
+}
+
+@property --ddlc-p {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+/* A girl walks one leg of her band to its end and back. This curve eases like a sine and stays
+   within 0.03% of InOutSine. The walk animates a number from 0 to 1, and the host's translate
+   multiplies the path by it. A translate animated directly runs on the compositor, which keeps
+   the lengths it sampled when the animation started, so a resized page left a girl on her old
+   path until something restarted the walk */
+@keyframes ddlc-sticker-walk {
+  0% {
+    --ddlc-p: 0;
+    animation-timing-function: cubic-bezier(0.3642, 0, 0.6358, 1);
+  }
+  50% {
+    --ddlc-p: 1;
+    animation-timing-function: cubic-bezier(0.3642, 0, 0.6358, 1);
+  }
+  100% { --ddlc-p: 0; }
+}
+
+/* The frames face left, so a girl is mirrored while she walks right */
+@keyframes ddlc-sticker-face {
+  0% { scale: -1 1; }
+  50%, 100% { scale: 1 1; }
+}
+
+/* A hop by herself: it leaves the ground at the start of the round and is down again after
+   ${dokis_hop_share}% of it. Each arc is a quarter of a parabola — out of the rise, into the ground,
+   off it and down again twice — and this is the curve that draws one exactly */
+@keyframes ddlc-sticker-hop {
+$(dokis_hop_keyframes hop)
+}
+
+/* The same hop when the pointer catches a girl, as an animation of its own: the rise ends at
+   ${dokis_rise_share}% of the whole hop, and her frame stays excited to the end of a hop the
+   pointer left early */
+@keyframes ddlc-sticker-jump {
+$(dokis_hop_keyframes jump)
+}
+
+/* A girl wears her excited frame exactly while she hops by herself. The frame goes through a
+   variable, because the browser blends two background images while it animates between them, and
+   a variable flips at once. Hovering sets the picture itself, so that the animated variable does
+   not override it */
+@keyframes ddlc-sticker-pose {
+  0% { --ddlc-frame: var(--ddlc-excited); }
+  ${dokis_hop_share}%, 100% { --ddlc-frame: var(--ddlc-calm); }
+}
+
+EOF
+  cat "$src/dokis.css"
+}
+
+# The same profile for Qt Quick, which reads no CSS: the login screen takes its canvas and its
+# timings from here
+dokis_qml() {
+  cat <<EOF
+// Generated by generate.sh from the club's profile — do not edit
+//
+// The canvas and the shape of a hop for Qt Quick. A hop rises hopRise in hopUp, is down again
+// hopFall later, and then comes off the ground twice: each bounce reaches its own height and is
+// off the ground for its own time on the way up, and as long again on the way down. Every arc
+// eases out of its start and into its end — OutQuad and InQuad. ddlc-dokis.css carries the same
+// numbers as custom properties, and both come from the profile in generate.sh
+
+import QtQuick
+
+QtObject {
+    readonly property int canvasWidth: ${profile_canvas_w}
+    readonly property int canvasHeight: ${profile_canvas_h}
+    readonly property int hopRise: ${profile_hop_rise}
+    readonly property int hopUp: ${profile_hop_up}
+    readonly property int hopFall: ${profile_hop_fall}
+    readonly property int hopDrop: ${dokis_first_fall}
+    readonly property int hopDuration: ${dokis_hop_int}
+    readonly property real bounceRatio: ${dokis_bounce_ratio}
+    readonly property real bounce1Rise: ${dokis_bounce1_rise}
+    readonly property int bounce1Up: ${dokis_bounce1_up}
+    readonly property real bounce2Rise: ${dokis_bounce2_rise}
+    readonly property int bounce2Up: ${dokis_bounce2_up}
+    readonly property int idleMin: ${profile_idle_min}
+    readonly property int idleMax: ${profile_idle_max}
+    readonly property int leg: ${profile_leg}
+    readonly property int legStep: ${profile_leg_step}
+    readonly property int inset: ${profile_inset}
+}
+EOF
+}
+
+dokis_css >"$out/ddlc-dokis.css"
+dokis_qml >"$out/ddlc-dokis.qml"
+
+# The check runs here, after the club's sheet is written: src/dokis.css reads the names that sheet
+# generates, so what it defines is what they must match
+for source in "$src"/*.css; do
+  defined=$(sed -n 's/^ *--ddlc-\([a-z0-9-]*\):.*/\1/p' "$source")
+  # A host sets the place of a girl in the row, her two frames and the height a canvas fits in,
+  # and the generated part declares the walk's number with @property, which carries no colon for
+  # the search above
+  hosted=" i calm excited fit p "
+  if [[ $source == "$src/dokis.css" ]]; then
+    defined+=$'\n'"$(sed -n 's/^ *--ddlc-\([a-z0-9-]*\):.*/\1/p' "$out/ddlc-dokis.css")"
+  fi
+  while read -r name; do
+    [[ -n $name && -n ${pal_kebab[$name]:-} ]] || continue
+    echo "generate.sh: $source defines --ddlc-$name, the name of a palette colour" >&2
+    exit 1
+  done <<<"$defined"
+  while read -r name; do
+    case $hosted in *" $name "*) continue ;; esac
+    css_known "$name" || grep -qx "$name" <<<"$defined" || {
+      echo "generate.sh: $source reads --ddlc-$name, which nothing defines" >&2
+      exit 1
+    }
+  done < <(grep -o 'var(--ddlc-[a-z0-9-]*' "$source" | sed 's/^var(--ddlc-//' | sort -u)
 done
 for file in "$vendor"/departure-mono/*; do
   cat "$file" >"$out/$(basename "$file")"
@@ -1394,6 +1721,6 @@ done
 
 echo "wrote, per variant, $out/{ddlc-kitty-VARIANT.conf,ddlc-btop-VARIANT.theme,ddlc-claude-code-VARIANT.json}"
 echo "and $out/{ddlc.mplstyle,ddlc-dark.mplstyle,ddlc_cmaps.py,ddlc-opencode.json,ddlc-super-productivity.css}"
-echo "and $out/{ddlc-tokens.css,ddlc-ui.css,ddlc-report.css,ddlc-mail.json,ddlc-syntax.json,ddlc-roles.json,ddlc-theme.js,ddlc-cloud.js}"
+echo "and $out/{ddlc-tokens.css,ddlc-ui.css,ddlc-report.css,ddlc-dokis.css,ddlc-dokis.qml,ddlc-mail.json,ddlc-syntax.json,ddlc-roles.json,ddlc-theme.js,ddlc-cloud.js,ddlc-dokis.js}"
 echo "and $out/ddlc-polka-VARIANT{,-2x,-1920x1080}.gif and $out/ddlc-polka-VARIANT-1920x1080.webp"
 echo "and $out/slidev/{package.json,styles/index.css,syntax/ddlc.json,setup/shiki.ts,layouts/links.vue,global-bottom.vue}"

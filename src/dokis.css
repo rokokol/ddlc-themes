@@ -1,0 +1,110 @@
+/* The club on a page: the four girls walk along the foot of a band, hop when the pointer
+   catches one, and hop by themselves now and then. The frames, the profile and the keyframes
+   are the generated part of this sheet above; this file is the box a page puts them in.
+   The Obsidian theme attaches the same motion to its own empty tab, with its own selectors.
+   The artwork is Team Salvato's, used as non-commercial fan content — see ASSETS.md */
+
+/* The row is a canvas and a hop taller than the girls, and they stand on its bottom edge. A
+   hop moves the picture inside that box, so the box holds still and the pointer does not fall
+   off a girl in the middle of a hop. A band is a quarter of the width; a band narrower than
+   the canvas is tall scales the canvas down, so that the four still fit. --ddlc-sticker-fit is
+   the height a canvas is drawn at, and the ratios below are the profile's sizes over its
+   height: they are plain numbers, because no browser divides one length by another */
+[data-ddlc-dokis] {
+  position: relative;
+  overflow: hidden;
+  height: calc(var(--ddlc-sticker-box-ratio) * var(--ddlc-sticker-fit));
+  container-type: inline-size;
+  --ddlc-sticker-fit: min(var(--ddlc-sticker-canvas-h), 100cqw / 4);
+}
+
+/* A girl walks her band from one inset end to the other and back, one leg in the profile's time
+   plus a step per place in the row, so that the four never stride together. The walk goes
+   through a number the keyframes animate, and the translate reads it: a translate animated
+   directly runs on the compositor, which held the lengths it sampled at the start */
+[data-ddlc-dokis] .ddlc-doki {
+  position: absolute;
+  bottom: 0;
+  left: calc(var(--ddlc-i) * 25cqw + var(--ddlc-sticker-inset-ratio) * var(--ddlc-sticker-fit));
+  width: calc(var(--ddlc-sticker-width-ratio) * var(--ddlc-sticker-fit));
+  height: calc(var(--ddlc-sticker-box-ratio) * var(--ddlc-sticker-fit));
+  --ddlc-walk: max(
+    var(--ddlc-sticker-inset-ratio) * var(--ddlc-sticker-fit),
+    25cqw - var(--ddlc-sticker-span-ratio) * var(--ddlc-sticker-fit)
+  );
+  --ddlc-leg: calc(var(--ddlc-sticker-leg) + var(--ddlc-i) * var(--ddlc-sticker-leg-step));
+  /* One hop of her own in each round, a quarter of it apart from her neighbour's. A page with
+     the script moves those moments a little */
+  --ddlc-hop-at: calc(var(--ddlc-i) * var(--ddlc-sticker-round) / 4);
+  translate: calc(var(--ddlc-p) * var(--ddlc-walk)) 0;
+  /* not seen: the layout pass the hover check needs, see ddlc-sticker-walk */
+  margin-left: calc(var(--ddlc-p) * 0.01px);
+  animation:
+    ddlc-sticker-walk calc(2 * var(--ddlc-leg)) infinite,
+    ddlc-sticker-face calc(2 * var(--ddlc-leg)) step-end infinite;
+}
+
+/* A girl's picture is the canvas at the bottom of a box a hop taller, so that a hop moves her
+   and not her band */
+[data-ddlc-dokis] .ddlc-doki > i {
+  position: absolute;
+  inset: 0;
+  --ddlc-frame: var(--ddlc-calm);
+  background-image: var(--ddlc-frame);
+  background-size: calc(var(--ddlc-sticker-width-ratio) * var(--ddlc-sticker-fit)) var(--ddlc-sticker-fit);
+  background-position: center bottom;
+  background-repeat: no-repeat;
+  animation:
+    ddlc-sticker-hop var(--ddlc-sticker-round) var(--ddlc-hop-at) infinite,
+    ddlc-sticker-pose var(--ddlc-sticker-round) step-end var(--ddlc-hop-at) infinite;
+}
+
+/* Each girl's two frames, under the name of the file they come from */
+[data-ddlc-dokis] .ddlc-doki[data-girl="sayori"] {
+  --ddlc-calm: var(--ddlc-sayori-sticker-calm);
+  --ddlc-excited: var(--ddlc-sayori-sticker-excited);
+}
+
+[data-ddlc-dokis] .ddlc-doki[data-girl="monika"] {
+  --ddlc-calm: var(--ddlc-monika-sticker-calm);
+  --ddlc-excited: var(--ddlc-monika-sticker-excited);
+}
+
+[data-ddlc-dokis] .ddlc-doki[data-girl="natsuki"] {
+  --ddlc-calm: var(--ddlc-natsuki-sticker-calm);
+  --ddlc-excited: var(--ddlc-natsuki-sticker-excited);
+}
+
+[data-ddlc-dokis] .ddlc-doki[data-girl="yuri"] {
+  --ddlc-calm: var(--ddlc-yuri-sticker-calm);
+  --ddlc-excited: var(--ddlc-yuri-sticker-excited);
+}
+
+/* A page that writes the girls out by hand names their places only when it wants to: the sheet
+   gives the first four girls their places itself, and a place the script sets wins over these */
+[data-ddlc-dokis] .ddlc-doki:nth-of-type(1) { --ddlc-i: 0; }
+[data-ddlc-dokis] .ddlc-doki:nth-of-type(2) { --ddlc-i: 1; }
+[data-ddlc-dokis] .ddlc-doki:nth-of-type(3) { --ddlc-i: 2; }
+[data-ddlc-dokis] .ddlc-doki:nth-of-type(4) { --ddlc-i: 3; }
+
+/* A caught girl is excited while the pointer is on her */
+[data-ddlc-dokis] .ddlc-doki:hover > i {
+  background-image: var(--ddlc-excited);
+}
+
+/* She hops when the pointer catches her. The hover rule alone cuts a hop short when the pointer
+   leaves at once, so the script holds is-caught for the hop's own time and the same list stays
+   in place: the hop plays out, and a pointer entering again during it does not restart it.
+   While she is caught she hops once and nothing else: a hop of her own landing inside this one
+   would read as a third bounce */
+[data-ddlc-dokis] .ddlc-doki:hover > i,
+[data-ddlc-dokis] .ddlc-doki.is-caught > i {
+  animation: ddlc-sticker-jump var(--ddlc-sticker-hop);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-ddlc-dokis] .ddlc-doki,
+  [data-ddlc-dokis] .ddlc-doki > i {
+    animation: none;
+  }
+}

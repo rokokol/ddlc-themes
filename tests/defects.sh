@@ -60,6 +60,28 @@ defect 'css/defines-a-palette-name' "$UI" \
   --ddlc-pink: red;' \
   'the kit repaints a palette colour for every page that links it'
 
+# The club's profile
+
+defect 'dokis/zero-rise' "$GENERATE" \
+  'profile_hop_rise=42' \
+  'profile_hop_rise=0' \
+  'a hop with no rise draws no jump and the profile still passes'
+
+defect 'dokis/idle-gap-inverted' "$GENERATE" \
+  'profile_idle_min=6000' \
+  'profile_idle_min=20000' \
+  'an idle timer that fires later than its own maximum never fires'
+
+defect 'dokis/hop-longer-than-round' "$GENERATE" \
+  'profile_hop_fall=360' \
+  'profile_hop_fall=60000' \
+  'a hop longer than the round it repeats in never finishes before the next one starts'
+
+defect 'dokis/bounce-out-of-range' "$GENERATE" \
+  'profile_hop_bounce=60' \
+  'profile_hop_bounce=120' \
+  'a bounce above the whole rise lifts a girl higher than she jumped'
+
 # The letters
 
 defect 'mail/unknown-placeholder' "$GENERATE" \

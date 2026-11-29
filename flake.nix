@@ -63,6 +63,11 @@
         name = "ddlc-themes-dist";
         path = ./dist;
       };
+      # The club's frames, which generate.sh embeds in ddlc-dokis.css
+      assetsDir = builtins.path {
+        name = "ddlc-themes-assets";
+        path = ./assets;
+      };
       # What generate.sh reads beside itself: the stylesheet and script sources, and the
       # vendored font it copies into dist/
       srcDir = builtins.path {
@@ -218,6 +223,17 @@
         };
         # Departure Mono with the Nerd Fonts icons, for code that shows them
         nerd = ./dist/DepartureMonoNerdFontMono-Regular.woff2;
+        # The club: the four girls and the motion a page or a login screen shows them with,
+        # generated from one profile. css carries the frames, js fills a container, qml holds
+        # the numbers for Qt Quick, and assets are the eight frames for a surface that draws
+        # them itself
+        dokis = {
+          css = ./dist/ddlc-dokis.css;
+          js = ./dist/ddlc-dokis.js;
+          qml = ./dist/ddlc-dokis.qml;
+          assets = ./assets/stickers;
+        };
+
         # The polka-dot paper as a looping picture per variant: a tile that repeats, at one and
         # two device pixels per CSS pixel, and a whole screen for a surface that stretches its
         # picture, as a GIF and as a far smaller WebP of the same pixels
@@ -349,12 +365,57 @@
               install -m755 ${generator} generate.sh
               cp -r ${srcDir} src
               cp -r ${vendorDir} vendor
+              cp -r ${assetsDir} assets
               # generate.sh reads VERSION for the deck theme's manifest
               cp ${versionFile} VERSION
               DDLC_BASE16_LIGHT=${schemes.light} DDLC_BASE16_DARK=${schemes.dark} \
                 DDLC_PALETTE_ENV=${palette} DDLC_NERD_DEPARTURE=${nerdDeparture pkgs} \
                 DDLC_MYA_NUNITO=${myaNunito pkgs} bash generate.sh >/dev/null
               diff -r ${dist} dist
+              touch $out
+            '';
+
+        # The club's two outputs come from one profile: the numbers in the Qt Quick file are the
+        # stylesheet's custom properties, the ratios that scale the canvas follow from its sizes,
+        # the keyframe moments follow from its numbers, the bounce curve is the OutBounce it
+        # samples, and the sheet carries all eight frames
+        dokis-profile = pkgs.runCommand "dokis-profile" { nativeBuildInputs = [ pkgs.python3 ]; } ''
+          python3 ${testsDir}/dokis.py ${dist}/ddlc-dokis.css ${dist}/ddlc-dokis.qml
+          touch $out
+        '';
+
+        # The club in a browser, which is the only place that answers whether a girl is drawn at
+        # all. The sheet and the script are served over loopback, and the check reads the box, the
+        # picture on the floor of it, the walk, the hop the pointer asks for, the hold that
+        # finishes it after the pointer leaves, the hop a hand-written row gets with no script,
+        # and the silence a reader who asks for less motion gets. Firefox and Chromium both, since
+        # a sheet can draw in one and collapse in the other. nixpkgs carries the browsers for
+        # Linux alone, so that check runs there and this comment is where the gap shows
+        dokis-render =
+          pkgs.runCommand "dokis-render"
+            (
+              {
+                nativeBuildInputs = nixpkgs.lib.optional pkgs.stdenv.hostPlatform.isLinux (
+                  pkgs.python3.withPackages (p: [
+                    p.playwright
+                    p.pillow
+                  ])
+                );
+              }
+              // nixpkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+                PLAYWRIGHT_BROWSERS_PATH = pkgs.playwright-driver.browsers;
+                PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS = "1";
+                # A browser in the sandbox has no fontconfig list of its own, and Firefox
+                # refuses to start without one; its home is made below, in the build directory
+                FONTCONFIG_FILE = "${pkgs.fontconfig}/etc/fonts/fonts.conf";
+              }
+            )
+            ''
+              ${nixpkgs.lib.optionalString pkgs.stdenv.hostPlatform.isLinux ''
+                export HOME=$PWD/home XDG_CACHE_HOME=$PWD/cache
+                mkdir -p "$HOME" "$XDG_CACHE_HOME"
+                python3 ${testsDir}/dokis-render.py ${dist}
+              ''}
               touch $out
             '';
 

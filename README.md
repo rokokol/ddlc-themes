@@ -24,7 +24,7 @@
 
 </div>
 
-Themes for the applications above, a web kit, a report stylesheet and the styles for HTML letters, rendered out of [ddlc-palette](https://github.com/rokokol/ddlc-palette). The palette measures every colour off [ddlc.moe](https://ddlc.moe) rather than eyeballing it. kitty and btop read the base16 schemes. The rest have more roles than sixteen slots, so their tables name palette colours directly. Nothing here is a taste call except which slot goes where
+Themes for the applications above, a web kit, a report stylesheet, the styles for HTML letters and the club's own sprites, rendered out of [ddlc-palette](https://github.com/rokokol/ddlc-palette). The palette measures every colour off [ddlc.moe](https://ddlc.moe) rather than eyeballing it. kitty and btop read the base16 schemes. The rest have more roles than sixteen slots, so their tables name palette colours directly. Nothing here is a taste call except which slot goes where
 
 Everything that is not a terminal reads one table of roles and one table of syntax colours. So a muted caption, a link or a keyword is the same colour in a web page, a report, a letter, opencode, [ddlc.nvim](https://github.com/rokokol/ddlc.nvim) and the [Obsidian theme](https://github.com/rokokol/ddlc-obsidian-theme)
 
@@ -44,6 +44,7 @@ nix build github:rokokol/ddlc-themes && cat result/share/ddlc-themes/ddlc-kitty-
   - [Any other distribution](#any-other-distribution)
   - [Super Productivity](#super-productivity)
 - [Web pages, reports and letters](#web-pages-reports-and-letters)
+- [The club](#the-club)
 - [Decks](#decks)
 - [Mya Nunito](#mya-nunito)
 - [Where the slots go](#where-the-slots-go)
@@ -183,8 +184,42 @@ These have no switch and no installer, because they belong next to a page and no
 | `ddlc-syntax.json` | an editor theme: the syntax colours per variant | `lib.syntax` |
 | `ddlc-roles.json` | a theme without CSS: every role as a hex per variant, and the grid and the drift of the game menu's polka-dot paper, which CSS reads as `--ddlc-polka-*` | `lib.roles` |
 | `ddlc-polka-{dark,light}{,-2x,-1920x1080}.gif`, `ddlc-polka-{dark,light}-1920x1080.webp` | a surface that takes a picture rather than CSS: the polka-dot paper drifting in a loop, as a tile that repeats and as a whole screen for a surface that stretches its picture to cover. The screen's WebP holds the same pixels as its GIF at a fraction of the size, for an app that caps a picture's size | `lib.polka.{dark,light}.{tile,tile-2x,screen,screen-webp}` |
+| `ddlc-dokis.css` | a page that shows the club: the eight frames embedded, the profile as `--ddlc-sticker-*` custom properties, the walk, the idle hop and the jump | `lib.dokis.css` |
+| `ddlc-dokis.js` | fills a container with the four girls and gives each one her own moment in the round | `lib.dokis.js` |
+| `ddlc-dokis.qml` | the same numbers for Qt Quick: the canvas and the timings of a login screen | `lib.dokis.qml` |
+| `assets/stickers/*.png` | the eight frames as files, for a surface that draws them itself | `lib.dokis.assets` |
 
 A deck takes the theme as a directory: see [Decks](#decks)
+
+## The club
+
+Sayori, Monika, Natsuki and Yuri walk along the foot of a band, hop by themselves now and then, and hop when the pointer catches one. It is the motion the [login screen](https://github.com/rokokol/ddlc-sddm-theme) shows and the one the sticker snippet of the [Obsidian theme](https://github.com/rokokol/ddlc-obsidian-theme) carries, rendered here from a single profile: a canvas, a rise, a fall and a round. The stylesheet holds the numbers as custom properties and the Qt Quick file holds the same numbers as properties, so a login screen and a page cannot drift apart
+
+A page links the sheet and leaves one empty container, and the script fills it
+
+```html
+<link rel="stylesheet" href="ddlc-dokis.css">
+<div data-ddlc-dokis></div>
+<script type="module">
+  import { mountDokis } from "./ddlc-dokis.js"
+  mountDokis()
+</script>
+```
+
+Without the script a page writes the four girls out itself, one element each with an `<i>` inside it, and gets the walk and the idle hops all the same; the pointer then excites a girl without the hop of her own
+
+```html
+<div data-ddlc-dokis>
+  <span class="ddlc-doki" data-girl="sayori"><i></i></span>
+  <span class="ddlc-doki" data-girl="monika"><i></i></span>
+  <span class="ddlc-doki" data-girl="natsuki"><i></i></span>
+  <span class="ddlc-doki" data-girl="yuri"><i></i></span>
+</div>
+```
+
+The container goes wherever a page wants the girls: it is as tall as the canvas and a hop above it, and a band narrower than the canvas is tall scales the whole row down. Both forms are on [`docs/dokis-demo.html`](docs/dokis-demo.html), which opens straight from the checkout
+
+The frames are official artwork, used as fan content under [Team Salvato's guidelines](https://teamsalvato.com/ip-guidelines); [ASSETS.md](ASSETS.md) says where each one comes from
 
 Each stylesheet is one `<link>` and carries both variants: it follows the system until `data-theme="light|dark"` on `<html>` pins a side. A colour in a page's own rules comes from a `--ddlc-*` role, so it follows both sides too. A heading is Doki where it is installed, and `data-ddlc-heading="plain"` on `<html>` sets it in Mya Nunito instead
 
@@ -270,7 +305,7 @@ The colours come from ddlc-palette and nothing else does — the palette is meas
 
 ## Tests
 
-`nix flake check` proves that `dist/` is what `generate.sh` writes today, that every value in it is a hex colour the palette actually holds (down to every opencode reference resolving against its `defs`, and every letter style holding no `var()`), that the polka-dot GIFs show the paper `ddlc-roles.json` describes and loop with no seam, that Mya Nunito keeps every glyph and the weight axis of Nunito while its added glyphs cover the mathematical blocks, stand at Nunito's x-height and grow heavier with the weight, that every component, class and variable the Super Productivity theme hooks into still exists in that app's source at the locked version, that the module wires every application up (and touches none while disabled), that every shell file passes shellcheck and shfmt with the completions in step with `install.sh`, and it runs `tests/run.sh` — the installer's whole contract: manifest, per-component sweep, selective uninstall, staging, the refusal path
+`nix flake check` proves that `dist/` is what `generate.sh` writes today, that every value in it is a hex colour the palette actually holds (down to every opencode reference resolving against its `defs`, and every letter style holding no `var()`), that the club's stylesheet and Qt Quick file carry one profile — its bounces and keyframe moments follow from its numbers, and all eight frames are PNGs —, that the polka-dot GIFs show the paper `ddlc-roles.json` describes and loop with no seam, that Mya Nunito keeps every glyph and the weight axis of Nunito while its added glyphs cover the mathematical blocks, stand at Nunito's x-height and grow heavier with the weight, that every component, class and variable the Super Productivity theme hooks into still exists in that app's source at the locked version, that the module wires every application up (and touches none while disabled), that every shell file passes shellcheck and shfmt with the completions in step with `install.sh`, and it runs `tests/run.sh` — the installer's whole contract: manifest, per-component sweep, selective uninstall, staging, the refusal path
 
 `tests/distro.sh <distro>` (needs docker or podman) runs the full cycle inside a real `debian`, `ubuntu`, `arch` or `fedora` container: preflight, its printed guidance run verbatim, install, selective uninstall, uninstall. In CI that is the four distro badges — on push, weekly against `:latest`, never on pull requests
 
@@ -279,6 +314,7 @@ The colours come from ddlc-palette and nothing else does — the palette is meas
 ```
 generate.sh   the mapping: base16 slots and palette colours in, the themes out
 src/          the web kit, the report stylesheet, the scripts, the GIF drawer and the Mya Nunito merger, by hand
+assets/       the club's eight frames, which the login screen and the Obsidian theme take from here
 vendor/       Departure Mono, Nunito, Noto Sans and Noto Sans Math, kept byte-equal to their sources by vendor-sync.sh
 templates/    the page `nix flake init -t` starts from
 nix/          module.nix, module-test.nix
@@ -288,5 +324,5 @@ completions/  tab completion for install.sh, sourced from the checkout
 check-sh.sh   vendored from bash-best-practices, holds install.sh's help
               and completions to its parser
 tests/        run.sh (fast, sandboxed), distro.sh (containers), polka-gifs.py,
-              sp-hooks.py
+              sp-hooks.py, dokis.py
 ```

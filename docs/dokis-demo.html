@@ -1,0 +1,66 @@
+<!doctype html>
+<!-- The sample page for the club: ddlc-dokis.css and ddlc-dokis.js on the kit's own paper.
+     Open it from the checkout — it links dist/ relatively — and hover a girl to see her hop.
+     Both rows are as wide as the page can give them, so a girl is drawn at her own size and
+     her hop is the profile's 42px, as on the login screen -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ddlc-dokis.css demo</title>
+<link rel="stylesheet" href="../dist/ddlc-ui.css">
+<link rel="stylesheet" href="../dist/ddlc-dokis.css">
+<script>
+  // the kit's own rules take a side from the system until data-theme pins one
+  const pinned = new URLSearchParams(location.search).get("theme")
+  if (pinned === "light" || pinned === "dark") document.documentElement.dataset.theme = pinned
+</script>
+<script type="module">
+  import { mountDokis } from "../dist/ddlc-dokis.js"
+  // the script fills the containers it is given and moves each girl's own hop a little
+  mountDokis(document.getElementById("club"))
+  mountDokis(document.getElementById("byhand"))
+
+  // A readout of what the sheet is doing, so the page answers a question about itself: the
+  // animations a picture carries, and whether the script holds a hop of hers right now
+  const rows = [
+    { row: document.getElementById("club"), out: document.getElementById("club-state") },
+    { row: document.getElementById("byhand"), out: document.getElementById("byhand-state") },
+  ]
+  function report() {
+    for (const { row, out } of rows) {
+      const girl = [...row.children].find((child) => child.matches(":hover")) ?? row.children[0]
+      const picture = girl.lastElementChild
+      const jump = getComputedStyle(picture).animationName.includes("ddlc-sticker-jump")
+      out.textContent = `${girl.dataset.girl}: jump ${jump ? "in the list" : "not in the list"}` +
+        `, caught ${girl.classList.contains("is-caught") ? "yes" : "no"}` +
+        `, hovered ${girl.matches(":hover") ? "yes" : "no"}`
+    }
+    requestAnimationFrame(report)
+  }
+  requestAnimationFrame(report)
+</script>
+</head>
+<body>
+<header class="bar">
+  <h1 class="brand"><span>literature club</span></h1>
+  <p class="tagline">the four girls, from one generated stylesheet</p>
+</header>
+
+<main style="max-width:1080px;margin:0 auto;padding:16px 24px 48px;display:grid;gap:16px">
+  <section class="card">
+    <h2>a row the script filled</h2>
+    <div class="prose"><p>The girls walk their bands, hop by themselves now and then, and hop for the pointer. Hover one, or wait for her own moment. A hop that starts as the pointer enters still finishes if the pointer leaves before it lands.</p></div>
+    <div data-ddlc-dokis id="club"></div>
+    <p class="prose" id="club-state" style="font-family:var(--ddlc-font-data)"></p>
+  </section>
+
+  <section class="card">
+    <h2>the same row, on its own</h2>
+    <div class="prose"><p>A second container, filled the same way. A page can put the club anywhere, and every container on the page carries its own four girls with their own hops.</p></div>
+    <div data-ddlc-dokis id="byhand"></div>
+    <p class="prose" id="byhand-state" style="font-family:var(--ddlc-font-data)"></p>
+  </section>
+</main>
+</body>
+</html>
