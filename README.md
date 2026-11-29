@@ -186,7 +186,7 @@ These have no switch and no installer, because they belong next to a page and no
 | `ddlc-polka-{dark,light}{,-2x,-1920x1080}.gif`, `ddlc-polka-{dark,light}-1920x1080.webp` | a surface that takes a picture rather than CSS: the polka-dot paper drifting in a loop, as a tile that repeats and as a whole screen for a surface that stretches its picture to cover. The screen's WebP holds the same pixels as its GIF at a fraction of the size, for an app that caps a picture's size | `lib.polka.{dark,light}.{tile,tile-2x,screen,screen-webp}` |
 | `ddlc-dokis.css` | a page that shows the club: the eight frames embedded, the profile as `--ddlc-sticker-*` custom properties, the walk, the idle hop and the jump | `lib.dokis.css` |
 | `ddlc-dokis.js` | fills a container with the four girls and gives each one her own moment in the round | `lib.dokis.js` |
-| `ddlc-dokis.qml` | the same numbers for Qt Quick: the canvas and the timings of a login screen | `lib.dokis.qml` |
+| `ddlc-dokis.qml` | the same canvas and the shape of a hop for Qt Quick, as properties a QML surface binds to | `lib.dokis.qml` |
 | `assets/stickers/*.png` | the eight frames as files, for a surface that draws them itself | `lib.dokis.assets` |
 
 A deck takes the theme as a directory: see [Decks](#decks)
