@@ -802,8 +802,8 @@ profile_hop_fall=440
 profile_hop_bounce=60
 profile_idle_min=6000
 profile_idle_max=15000
-profile_leg=4800
-profile_leg_step=1100
+profile_leg=7000
+profile_leg_step=1400
 profile_inset=10
 
 ((profile_canvas_w > 0 && profile_canvas_h > 0 && profile_hop_rise > 0 && profile_hop_up > 0 && profile_hop_fall > 0)) || {

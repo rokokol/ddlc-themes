@@ -23,7 +23,7 @@ QtObject {
     readonly property int bounce2Up: 54
     readonly property int idleMin: 6000
     readonly property int idleMax: 15000
-    readonly property int leg: 4800
-    readonly property int legStep: 1100
+    readonly property int leg: 7000
+    readonly property int legStep: 1400
     readonly property int inset: 10
 }
