@@ -643,9 +643,9 @@ while read -r s_name s_dark s_light; do
     [[ $s_column == light ]] && s_value="$s_light"
     [[ $s_value =~ ^base0[0-9A-F]$ || -n ${pal[$s_value]:-} ||
       ($s_column == light && -n ${role["light/$s_value"]:-}) ]] || {
-      echo "generate.sh: syntax $s_name names $s_value in the $s_column column, which it cannot read" >&2
-      exit 1
-    }
+        echo "generate.sh: syntax $s_name names $s_value in the $s_column column, which it cannot read" >&2
+        exit 1
+      }
   done
   syn["dark/$s_name"]=$(hex_of dark "$s_dark" dark)
   syn["light/$s_name"]=$(hex_of light "$s_light" light)
