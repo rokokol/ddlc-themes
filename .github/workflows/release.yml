@@ -73,11 +73,11 @@ jobs:
 
       - name: publish the release with dist/
         run: |
-          assets=$(find dist -maxdepth 1 -type f | sort)
-          [ -n "$assets" ] || { echo "dist/ holds no files to attach" >&2; exit 1; }
-          echo "$assets" | tr '\n' ' '
+          mapfile -t assets < <(find dist -maxdepth 1 -type f | sort)
+          [ "${#assets[@]}" -gt 0 ] || { echo "dist/ holds no files to attach" >&2; exit 1; }
+          printf '%s\n' "${assets[@]}"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" $assets --clobber
+            gh release upload "$TAG" "${assets[@]}" --clobber
           else
-            gh release create "$TAG" $assets --title "$TAG" --notes-file notes.md --verify-tag
+            gh release create "$TAG" "${assets[@]}" --title "$TAG" --notes-file notes.md --verify-tag
           fi
